@@ -9,7 +9,7 @@ It has two parts that share one repo and one Cloudflare Worker:
 
 | What | Where |
 |---|---|
-| Playtest, live on Cloudflare | https://intentos.piyushnitagartala.workers.dev/playtest/ |
+| Playtest, live on Cloudflare | (https://intentos.piyushnitagartala.workers.dev/) |
 | Voice prompt refiner, live | https://intentos.piyushnitagartala.workers.dev |
 | Studio | Runs on your machine at http://127.0.0.1:5310 (see below) |
 | 90-second demo guide | [docs/DEMO.md](docs/DEMO.md) |
