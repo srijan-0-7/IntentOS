@@ -108,7 +108,7 @@ npm --prefix worker test && npm --prefix worker run typecheck
 5. Make one live call each to Gemini and ElevenLabs once the keys are set. Both are tested against mocks only.
 6. Add a `lint` script at the root. None exists.
 7. Send `finetune/adapters-best/` to Srijan.
-8. Run the final deploy after all three PRs are merged.
+8. Run the final deploy after all three parts are on `main`.
 
 ---
 
@@ -211,7 +211,7 @@ Headless Chrome on Piyush's machine dies after about 30 s. If the same happens, 
 
 ---
 
-## Final step: deploy to Cloudflare (Piyush, after all three PRs are merged)
+## Final step: deploy to Cloudflare (Piyush, after all three parts are on `main`)
 
 ```bash
 git checkout main && git pull
