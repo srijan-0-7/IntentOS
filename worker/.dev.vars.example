@@ -1,0 +1,28 @@
+# Copy to .dev.vars for local runs. All optional.
+SUPABASE_URL=
+SUPABASE_SERVICE_KEY=
+# OpenAI-compatible chat completions URL, e.g. a Cloudflare Tunnel to a local server.
+INTENT_ENDPOINT_URL=
+INTENT_ENDPOINT_MODEL=
+INTENT_ENDPOINT_KEY=
+INTENT_ENDPOINT_TIMEOUT_MS=15000
+
+# Operator access code for creating Playtest rooms. Production: npx wrangler secret put OPERATOR_CODE
+OPERATOR_CODE=replace-with-a-long-random-code
+
+# Gemini (Google AI Studio). Enables the Gemini engine. Production: npx wrangler secret put GEMINI_API_KEY
+GEMINI_API_KEY=
+# Optional model override. Default: gemini-3.5-flash-lite.
+GEMINI_MODEL=
+
+# ElevenLabs. Replaces Whisper and Aura-2 for speech when set; they stay as the fallback. Production: npx wrangler secret put ELEVENLABS_API_KEY
+ELEVENLABS_API_KEY=
+ELEVENLABS_VOICE_ID=
+ELEVENLABS_TTS_MODEL=
+ELEVENLABS_STT_MODEL=
+
+# Cloudflare AI Gateway. When both IDs are set, Gemini and ElevenLabs calls go through the gateway (logs, rate limits, caching).
+# Production: npx wrangler secret put CF_ACCOUNT_ID / AI_GATEWAY_ID / AI_GATEWAY_TOKEN
+CF_ACCOUNT_ID=
+AI_GATEWAY_ID=
+AI_GATEWAY_TOKEN=
