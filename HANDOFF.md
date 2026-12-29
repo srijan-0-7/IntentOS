@@ -1,61 +1,48 @@
 # Handoff: canyon chase, F-22 against Su-57
 
-Written 2026-12-29, after the user passed the chase frame.
+Written 2026-12-30, about 03:45. The user is asleep and wants good progress by the time they wake.
 
 ## Goal
+Intentos turns a vague prompt into expert-level work, one shot on average. This film is its test. The user decides, the library decides technique. Read `C:\intentos\CLAUDE.md` first. Scene: a Maverick and Rooster F-22 fights Su-57s in a snowy canyon. The user's exact words are in `log/prompts.jsonl`.
 
-Intentos turns a vague prompt into expert-level work, one shot on average. This scene is its test. The user decides; the library decides technique. Read `C:\intentos\CLAUDE.md` first.
-
-Scene: a Maverick and Rooster F-22 fights Su-57s in a snowy canyon. **The Su-57 does the flip**: nose past 90 degrees, stalls, spins nose-down, and the missile misses. It recovers onto the F-22's tail, and the F-22 balloons up so it overshoots. The user's full wording is in `log/prompts.jsonl` at 2026-12-29T14:24.
+The user on the passed frames: "you have captured the essence, tone, requirements just utilize the same for all of them depending on the dynamic of the situation". On the library: never pull a good frame down for not following it; if the library is better use it, if it is weak add to it.
 
 ## Status
-
 | Item | State |
 |---|---|
-| Pass 1 still, `still/final.png` | Passed by the user |
-| Chase frame 584 (shot 12), both jets | Finished at 2560x1440: `still/chase_584.png`, beside pass 1 in `still/chase_vs_pass1.jpg`. **Passed by the user** |
-| Flip frame 335 (shot 7), version 2, `still/flip_335.png` | Finished and clean. Version 2 not shown to the user. Not passed |
-| Pilot view (shot 9) | Next. Not started to this standard |
-| Explosion | Parked by the user |
-| Full film | Not allowed until the user passes a frame and clearly says yes |
+| `still/final.png`, `still/chase_584.png`, `still/pilot_410.png` | Passed by the user |
+| Look carried to all 13 shots | Done: sun per shot (`SUN` in film.py), own mist and cloud in `work/airs/` |
+| Shot 3, the blast | `clips/shot3_blast.mp4`, 79 frames, 1280x720, with sound. Not seen by the user |
+| Full moving preview | Rendering: `work/preview2.py`, log `work/prev2_run.log`, frames in `work/prev2`, 640 wide, every 2nd frame |
+| Final film at full size | NOT allowed without the user's clear yes |
 
 ## Active state
+- Repo `C:\scene-test\jets`, branch main, local only. Last commit has message "Passed look in every shot...". `old/` and some `research/src` files are untracked on purpose.
+- `C:\intentos`: nothing committed; do not commit without a yes. Library changes (learned 0009, 0010) are saved but uncommitted in its own folder.
+- Blast: `hero3.py` (clock, camera, cards, debris; run it to rebuild footage plates in `work/vfx/h3`), `film.py ... 3 h3 land=3h` (render), `hero3fx.py in out` (lens), `hero3snd.py` (sound to `work/h3.wav`), `work/night1.sh` (join). Quick test: `bash work/h3t.sh NAME 640 16 frames`.
+- User's footage: `C:\intentos\explosionvfx`, 3 ProRes files with alpha.
+- One test frame per shot: `bash work/pt.sh work/OUT 960 24 "4 8"`.
 
-- Experiment repo: `C:\scene-test\jets`, branch main, last code commit `147a82a`. Local only. Run `git status` there for later edits.
-- `C:\intentos`, branch `concept-first-refiner`, uncommitted: `CLAUDE.md`, `HANDOFF.md`, and three files in `samples/run2-log/`. Do not commit without a yes.
-- Render chain: `bash work/chase.sh` = strips, depth guide, ComfyUI, `finchase.py 584`. The flip uses `work/flip.sh` and `finone.py 335`.
-- `work/lf/one.npz` and `work/spinF.vdb`, `mistF.vdb`, `cloudF.vdb` are built for ONE frame at a time, now 584 with sun turn -4. For another frame run `landone.py FRAME`, `airone.py FRAME SUNTURN`, then Blender with `airvdbF.py`. The flip's copies are `one335.npz` and `*_335.vdb`.
-- Move `work/final1`, `work/final1d` and `work/ref1` into `old/` before a new finish.
+## Next steps, in order
+1. Let the preview finish (one Blender at a time: a job takes about 4 to 5 of 8 GB). It resumes if stopped: rerun `python work/preview2.py`.
+2. Shot 4: the Su-57 slides out of the bottom of the frame (about frames 167 to 195). Pull the camera back or aim lower in `shots2.py`, s==3, rebuild ground with `python landfilm.py 4`, delete its frames from `work/prev2`, render again.
+3. Shot 8 (frames 365 to 407): Su-57 small on plain blue sky, least of the passed look.
+4. Blast faults: vapour ring too round and thick (screen frames 39 to 51; `cone` and the `wk` puffs in hero3.py), bent spark streaks (39), black specks at the ridge edge (64 to 69), pale strip on the ice under the fire.
+5. Rooster's hand (`pilots9.py`): anatomy is right (five fingers, palm to the glass) but the fingers are stiff, so it reads as a wave. Bend them so he pushes on the glass. Keep the passed still; show the change as a new version.
+6. Join: `work/join2.py` doubles frames for `cut.py`, but shot 3 must be swapped for the blast clip. Screen order: 0 to 4.75 s, blast 79 frames, then from 6.6 s. The old sound is `work/preview.wav`; put `work/h3.wav` in the gap and let its tail run over shot 4.
+7. Watch the joined film as contact sheets, fix, log, commit, send the user the clips.
 
-## Logs, the raw material for the skill
-
-- `LESSONS.md`: prompt, mistake, cause, source, ideas, fix, result, rule. Add with `devlog.py lesson ...` when it happens. The first six were written afterwards.
-- `DEVLOG.md`: every change and library question. Add with `devlog.py note ...`.
-- `log/prompts.jsonl`: the user's exact words. Refresh with `python prompts.py`. It reads one named session file, so **add the new session's file to it after a reset**. A few entries are pasted text or messages from another session.
-
-## Decisions and dead ends
-
-- Ray tracing: pass 1 and the new frames use the same path tracing settings. The feel comes from the sun being about 124 degrees off the camera and clear of mirror glare. `work/glare.py` searches camera and sun together.
-- Do not change exposure per shot, add a fill light, or put the sun behind the camera. All three flattened the picture.
-- Explosion: the old fireball was only about 32 x 47 x 40 cells. Do not patch its shader again. Next try is a fine simulation on this laptop. Alternative: the JangaFX Mid-Air Explosion, 1.14 GB, which the user must download by hand; their internet is bad.
-- Rock joints must be flat planes. Never put a comment in the middle of a line in `groundmat.py`; it has cut live code twice.
-
-## Known faults
-
-- Chase frame against pass 1 (passed anyway; aim past it): flatter, no long valley view, darker overall (median 78 against 125), less haze and ice, F-22 small, dark and a little soft.
-- Shot 12's new camera is checked at frame 584 only. The previous camera lost both jets by frame 612.
-- Frames around 595 to 612: the F-22's nose points down the frame, so the balloon reads as a dive. Frames around 530 to 557: the F-22 is a speck.
-- Fixes made on single frames are not yet carried to all 13 shots.
-- Motion blur is .03 on stills; the library asks .3 to .5 for film.
-- `CREDITS.md` links and better sounds are still to do. So is the bare-Claude comparison.
+## Known limits, say them plainly
+- Sonic boom and vapour cone are film licence (F-22 about 205 m/s). All sound is synthetic and has only been measured, never heard.
+- Shots 3, 5, 9 and 10 have the sun turned round, so they do not match their neighbours exactly.
+- Late in the film: F-22 nose points down the frame about 595 to 612 so the balloon reads as a dive; about 530 to 557 it is a speck. Shot 12 is checked at 584 and 585 only.
+- The AI finishing pass has only been used on stills; it may flicker in motion. Never use it on helmets or cockpit (learned:0010).
 
 ## Rules easily missed
-
-- Ask first: any push, upload, long render, spending, or deleting.
-- One heavy job at a time; keep the GPU heat guard. Clip target is 1920x1080, about 8 hours at most.
-- F-22 pilots wear the F-35 helmet. That is the user's standing order, not a library choice.
-- Never open `worker/.dev.vars`. Leave `apps/studio` untouched.
-
-## Immediate next step
-
-Start the pilot view (shot 9): look up cockpit, helmet and lighting records first, run one 960-wide test, and use the same sun check.
+- Ask first: push, upload, long final render, spending, deleting. Old work goes to `old/`.
+- Look up before EVERY look change: `python devlog.py ask "words"`, then `open`. On WEAK, ask again by symptom. Log with `devlog.py note` and `lesson`.
+- After a reset, add the new session's file name to the NEW list in `prompts.py`, then run it.
+- Edit code with exact-match replacements that stop when the text is missing; `film.py` is read again at the start of each shot, so never leave it broken while the preview runs.
+- Do not change exposure per shot or add fill lights. Do not put comments mid-line in `groundmat.py`.
+- F-22 pilots wear the F-35 helmet. Never open `worker/.dev.vars`; leave `apps/studio` alone; keep the user's email private.
+- Replies short, plain words, show scenes and state weak points.
