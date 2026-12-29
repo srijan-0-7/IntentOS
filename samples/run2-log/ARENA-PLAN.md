@@ -27,7 +27,7 @@ The answers become the checks. That is what makes the method general.
 | Main sources | Models, animal motion | Aircraft models, sky and cloud data | Map data, building kits, human motion capture |
 | Difficulty | Hard | **Easiest of the three** | **Hardest:** people and a whole city |
 
-Named games and films are a **feeling to match**. No copied logos, characters, music, maps or footage.
+Named games and films are a **feeling to match**. **Real brands and real places are welcome** (user, 29 December 2026): a Dubai scene should have real supercars and the real skyline.
 
 ## Craft packs
 Small, reusable knowledge, loaded only when the prompt needs it: **creature, human, vehicle, aircraft, city, nature, weather and water, destruction.**
