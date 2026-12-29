@@ -30,11 +30,11 @@ const ENGINE_NAMES: Record<EngineId, string> = { rules: "Rules", cloud: "Cloud",
 
 /**
  * The result, split into frames on the canvas: the header (goal, read aloud, the clarifying question),
- * the looks for a website request, the prompt, what was understood, the kit and the original transcript.
+ * the page builder for a website request, the prompt, what was understood, the kit and the original transcript.
  * `ref` lands on the header frame so focus can be moved to the result when it arrives.
  */
 export function Result({ ref, report, requested, answering, onAnswer, tailor }: Props) {
-  // Columns left to right. The looks column only exists for website requests.
+  // Columns left to right. The page builder column only exists for website requests.
   const promptCol = tailor ? 2 : 1;
   return (
     <>
@@ -63,7 +63,7 @@ export function Result({ ref, report, requested, answering, onAnswer, tailor }: 
       </CanvasNode>
 
       {tailor && (
-        <CanvasNode id="looks" title="Pick a look" col={1} row={0} width={920}>
+        <CanvasNode id="looks" title="Build the page" col={1} row={0} width={920}>
           {tailor}
         </CanvasNode>
       )}

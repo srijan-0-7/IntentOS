@@ -1,5 +1,9 @@
 The components in this folder are adapted from React Bits (https://reactbits.dev,
 https://github.com/DavidHDev/react-bits): GradientASCII, SignalOrb, FlexCarousel, PromptBar, LatticeLoader, Aurora, BlurText, ScrollVelocity and ShinyText.
+The website showroom also plays these: Ferrofluid, LightTunnel, LaserFlow, Topography,
+LiquidChrome, Hyperspeed, MetallicPaint, ElasticMesh, WarpText, TextPressure, SplitFlapText,
+Magnet, AcidSquares, Ballpit, EvilEye, Balatro, Heatwave, HoloMosaic, CRTWarp and NeonLogo.
+They are never put in the ZIP; its setup script fetches them from reactbits.dev.
 Each file notes what Intentos changed.
 
 Copyright (c) 2026 David Haz

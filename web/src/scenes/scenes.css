@@ -1,0 +1,41 @@
+/* Layout is measured in the tallest screen, so a phone hiding its address bar does not move the page. */
+.sc { --sc-screen: 100vh; --sc-stage: 100vh; position: relative; height: calc(var(--sc-len) * var(--sc-screen)); margin: 0; }
+@supports (height: 100dvh) { .sc { --sc-screen: 100lvh; --sc-stage: 100dvh; } }
+.sc:not([data-last]) { margin-bottom: calc(-1 * var(--sc-screen)); }
+.sc-span { position: absolute; inset: 0; pointer-events: none; }
+.sc:not([data-last]) > .sc-span { bottom: var(--sc-screen); }
+.sc-stage { position: sticky; top: 0; height: var(--sc-stage); overflow: hidden; color: var(--sc-ink); font-family: var(--sc-font, "Bricolage Grotesque Variable"), system-ui, sans-serif; }
+.sc-card { position: absolute; inset: 0; overflow: hidden; background: var(--sc-bg); }
+.sc-view, .sc-piece, .sc-piece > * { position: absolute; inset: 0; }
+.sc-title { position: absolute; z-index: 2; inset: auto 0 0; padding: 0 clamp(20px, 5vw, 80px) clamp(28px, 7vh, 80px); pointer-events: none; }
+/* The headline stands on the page's own ground, which rises into the picture behind it. */
+.sc-title::before { content: ""; position: absolute; z-index: -1; inset: -16vh 0 0; background: linear-gradient(to top, var(--sc-bg) 8%, color-mix(in srgb, var(--sc-bg) 74%, transparent) 42%, transparent); }
+.sc-line {
+  margin: 0; max-width: 19ch;
+  font-size: clamp(2.3rem, 5.8vw, 6.4rem); line-height: var(--sc-leading, 0.95); letter-spacing: var(--sc-tracking, -0.045em); font-weight: var(--sc-weight, 700); text-transform: var(--sc-case, none); text-wrap: balance; color: var(--sc-ink);
+}
+.sc-host { position: absolute; inset: 0; }
+.sc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+.sc-canvas:active { cursor: grabbing; }
+/* A close lens is only sharp in the middle. */
+.sc-macro::after { content: ""; position: absolute; inset: 0; pointer-events: none; backdrop-filter: blur(5px); -webkit-mask-image: radial-gradient(ellipse 62% 66% at 50% 46%, transparent 55%, #000); mask-image: radial-gradient(ellipse 62% 66% at 50% 46%, transparent 55%, #000); }
+.sc-inset { display: grid; align-items: center; padding: 0 11vw; }
+/* Lettering that sets its own height sits in the middle. WarpText draws on a canvas and centres itself. */
+.sc-inset > * { width: 100%; height: auto !important; }
+.sc-inset > .warp-text { height: 100% !important; }
+.sc-centre { display: grid; place-items: center; }
+
+.sc-fly { perspective: 900px; transform-style: preserve-3d; }
+.sc-fly span { position: absolute; left: 50%; top: 50%; white-space: nowrap; font-weight: 800; line-height: 0.8; letter-spacing: -0.06em; font-size: clamp(5rem, 24vw, 26rem); will-change: transform, opacity; }
+
+.sc-journey-far, .sc-journey-near { position: absolute; left: 0; white-space: nowrap; will-change: transform; font-weight: 800; letter-spacing: -0.06em; line-height: 0.8; }
+.sc-journey-far { top: 12%; font-size: 72vh; color: transparent; -webkit-text-stroke: 2px color-mix(in srgb, var(--sc-ink) 34%, transparent); }
+.sc-journey-near { bottom: 9%; font-size: clamp(2.6rem, 9vw, 9rem); }
+.sc-journey svg { position: absolute; top: 0; left: 0; height: 100%; width: 300%; will-change: transform; overflow: visible; }
+
+.sc-button { font: inherit; font-weight: 700; font-size: clamp(1.7rem, 4.6vw, 4.8rem); letter-spacing: -0.02em; padding: 0.9em 1.5em; border: 0; border-radius: 999px; background: var(--sc-ink); cursor: pointer; }
+.sc-button:focus-visible { outline: 4px solid var(--sc-accent); outline-offset: 5px; }
+@media (prefers-reduced-motion: reduce) { .sc, .sc:not([data-last]) { height: var(--sc-stage); margin-bottom: 0; } .sc:not([data-last]) > .sc-span { bottom: 0; } .sc-stage { position: relative; } }
+
+/* A film of grain, drawn once by the browser and never redrawn. */
+.sc-film { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0.055; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }

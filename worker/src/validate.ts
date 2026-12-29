@@ -1,4 +1,5 @@
-import type { ClarifyAnswer, EngineId, RefineRequest, SpeakRequest } from "../../shared/contract";
+import type { ClarifyAnswer, ConceptRequest, EngineId, RefineRequest, SpeakRequest } from "../../shared/contract";
+import { cleanMaterial, cleanReading, templateById } from "../../shared/tailor";
 import { HttpError } from "./http";
 
 export const LIMITS = {
@@ -49,6 +50,23 @@ export function parseRefineRequest(body: unknown): RefineRequest {
   if (b.engine !== undefined) {
     if (!ENGINES.includes(b.engine as EngineId)) throw new HttpError(400, 'engine must be "cloud", "local", "rules" or "gemini"');
     req.engine = b.engine as EngineId;
+  }
+  return req;
+}
+
+export function parseConceptRequest(body: unknown): ConceptRequest {
+  const b = obj(body);
+  const transcript = boundedString(b.transcript, "transcript", LIMITS.transcriptChars);
+  if (b.engine === "rules" || !ENGINES.includes(b.engine as EngineId)) throw new HttpError(400, 'engine must be "cloud", "local" or "gemini"; rules cannot write ideas');
+  const req: ConceptRequest = { transcript, material: cleanMaterial(b.material == null ? null : obj(b.material)), engine: b.engine as EngineId };
+  if (typeof b.template === "string" && templateById(b.template)) req.template = b.template;
+  const reading = cleanReading(b.reading, transcript);
+  if (reading) req.reading = reading;
+  if (Number.isInteger(b.modelParts) && (b.modelParts as number) > 0) req.modelParts = Math.min(60, b.modelParts as number);
+  if (b.reference != null) {
+    const r = obj(b.reference);
+    const pick = (k: string, max: number) => (typeof r[k] === "string" && r[k].trim() ? (r[k] as string).replace(CONTROL, " ").trim().slice(0, max) : undefined);
+    req.reference = { url: pick("url", 500), title: pick("title", 200), description: pick("description", 300) };
   }
   return req;
 }

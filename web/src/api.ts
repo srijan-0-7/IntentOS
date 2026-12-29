@@ -1,8 +1,12 @@
 import type {
   ApiError,
+  ConceptRequest,
+  ConceptResponse,
+  DirectionResponse,
   EnginesResponse,
   IntentReport,
   LeaderboardRow,
+  ProfileResponse,
   RefineRequest,
   ReferenceReport,
   SpeakRequest,
@@ -30,13 +34,46 @@ async function call(path: string, init?: RequestInit): Promise<Response> {
   return res;
 }
 
-export async function refine(req: RefineRequest, publish = false): Promise<IntentReport> {
+export async function refine(req: RefineRequest, publish = false, onSent?: () => void): Promise<IntentReport> {
   const provider = req.engine ?? "cloud";
   const destination = provider === "local" ? "the operator model via Cloudflare" : provider === "gemini" ? "Google Gemini via the Cloudflare Worker" : "Cloudflare Workers AI";
-  if (provider === "rules" ? !window.confirm("Send text and answers to the Cloudflare Worker for rule matching without AI?") : !window.confirm("Send this request and answers to " + destination + " for up to two attempts? Provider charges may apply.")) throw new Error("Request cancelled.");
+  if (provider === "rules" ? !window.confirm("Send text and answers to the Cloudflare Worker for rule matching without AI?") : !window.confirm("Send this request and answers to " + destination + " for up to two attempts, plus one short read of what kind of help you want? Provider charges may apply.")) throw new Error("Request cancelled.");
+  onSent?.();
   const res = await call("/api/refine", {
     method: "POST",
     headers: { "content-type": "application/json", "x-intentos-provider": provider, "x-intentos-leaderboard": publish ? "publish" : "private" },
+    body: JSON.stringify(req),
+  });
+  return res.json();
+}
+
+/** Runs only after the person agreed to send this request to the same engine. */
+export async function readPerson(transcript: string, engine: ConceptRequest["engine"]): Promise<ProfileResponse> {
+  const res = await call("/api/profile", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-intentos-provider": engine },
+    body: JSON.stringify({ transcript, engine }),
+  });
+  return res.json();
+}
+
+const DESTINATION: Record<ConceptRequest["engine"], string> = { local: "the operator model via Cloudflare", gemini: "Google Gemini via the Cloudflare Worker", cloud: "Cloudflare Workers AI", rules: "" };
+
+export async function writeConcepts(req: ConceptRequest): Promise<ConceptResponse> {
+  if (!window.confirm(`Send your request, your answers and the reference's title to ${DESTINATION[req.engine]} to write three ideas, in up to two attempts? Provider charges may apply.`)) throw new Error("Cancelled.");
+  const res = await call("/api/concepts", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-intentos-provider": req.engine },
+    body: JSON.stringify(req),
+  });
+  return res.json();
+}
+
+export async function writeDirection(req: ConceptRequest): Promise<DirectionResponse> {
+  if (!window.confirm(`Send your request, your answers and the reference's title to ${DESTINATION[req.engine]} to choose techniques and components, in up to two attempts? Provider charges may apply.`)) throw new Error("Cancelled.");
+  const res = await call("/api/direction", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-intentos-provider": req.engine },
     body: JSON.stringify(req),
   });
   return res.json();

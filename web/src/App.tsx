@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { ClarifyAnswer, EngineId, IntentReport } from "../../shared/contract";
-import { engines as fetchEngines, refine } from "./api";
+import type { ClarifyAnswer, EngineId, IntentReport, ProfileResponse } from "../../shared/contract";
+import { engines as fetchEngines, readPerson, refine } from "./api";
 import { Entry } from "./components/Entry";
 import { Composer } from "./components/Composer";
 import type { EngineStatus } from "./components/EngineSwitch";
 import { Result } from "./components/Result";
 import { Leaderboard } from "./components/Leaderboard";
 import { applyTailor, detectWebIntent, tailorKit, type TailorChoice } from "../../shared/tailor";
-import { TailorPanel, TailorPending, initialTailor, type TailorState } from "./tailor/TailorPanel";
+import { ConceptPanel, TailorPending, initialTailor, type TailorState } from "./tailor/ConceptPanel";
 import { Backdrop } from "./components/Backdrop";
 import { Thinking } from "./components/Thinking";
 import { Canvas, CanvasNode, type CanvasHandle } from "./canvas/Canvas";
@@ -15,16 +15,26 @@ import { Canvas, CanvasNode, type CanvasHandle } from "./canvas/Canvas";
 /** Re-cut the prompt and kit from the user's tailoring choices. Pure, instant, no network. */
 function tailored(report: IntentReport | null, t: TailorState | null): IntentReport | null {
   if (!report?.web || !t) return report;
-  const choice: TailorChoice = { directionId: t.directionId, transcript: report.transcript, reference: t.reference, figma: t.figma, figmaUrl: t.figmaUrl.trim() || undefined };
+  const choice: TailorChoice = { transcript: report.transcript, kind: t.profile.reading?.kind, material: t.material, concept: t.concepts.find((c) => c.id === t.conceptId) ?? null, direction: t.direction, kept: t.level === "guided" ? [] : t.kept, reference: t.reference, level: t.level, answers: t.answers, closeness: t.closeness, palette: t.palette, files: t.files.map(({ path, kind, note }) => ({ path, kind, note })), figma: t.figma, figmaUrl: t.figmaUrl.trim() || undefined };
   const prompt = applyTailor(report.web.basePrompt, choice);
   const files = tailorKit(choice);
-  const kit = [...report.kit.filter((f) => !files.some((x) => x.path === f.path)), ...files];
+  const kit = [...report.kit.filter((f) => f.path !== "CONCEPT.md" && !files.some((x) => x.path === f.path)), ...files];
   // Server counted exact tokens for its default plan; estimate the delta (about 4 characters per token) for the user's re-cut.
   const delta = Math.round((prompt.length - report.prompt.length) / 4);
   const refined = Math.max(1, report.tokens.refined + delta);
   const plan = Math.max(0, (report.tokens.plan ?? 0) + delta);
   const saved = report.tokens.raw - refined;
   return { ...report, prompt, kit, tokens: { ...report.tokens, refined, plan, saved, savedPct: report.tokens.raw ? Math.round((saved / report.tokens.raw) * 1000) / 10 : 0 } };
+}
+
+// A refresh must not lose somebody's answers. Kept for this tab only; files cannot be stored, so those are added again.
+const FITTING_KEY = "intentos.fitting";
+interface Saved { report: IntentReport; answers: ClarifyAnswer[]; engine: EngineId; tailor: TailorState | null }
+function saved(): Saved | null {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(FITTING_KEY) ?? "null") as Saved | null;
+    return s?.report?.transcript && typeof s.report.prompt === "string" && (!s.tailor || (s.tailor.level && s.tailor.direction && s.tailor.profile)) ? s : null;
+  } catch { return null; }
 }
 
 const NAME_KEY = "intentos.name";
@@ -35,8 +45,9 @@ export function App() {
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? "");
   const [view, setView] = useState<View>("compose");
   const [transcript, setTranscript] = useState("");
-  const [report, setReport] = useState<IntentReport | null>(null);
-  const [answers, setAnswers] = useState<ClarifyAnswer[]>([]);
+  const [before] = useState(saved);
+  const [report, setReport] = useState<IntentReport | null>(before?.report ?? null);
+  const [answers, setAnswers] = useState<ClarifyAnswer[]>(before?.answers ?? []);
   const [engine, setEngine] = useState<EngineId>(() => {
     const saved = localStorage.getItem(ENGINE_KEY);
     return saved === "local" || saved === "gemini" || saved === "cloud" ? saved : "rules";
@@ -45,14 +56,22 @@ export function App() {
   const [engineStatus, setEngineStatus] = useState<EngineStatus>({ rules: "up", cloud: "checking", local: "checking", gemini: "checking" });
   const [voiceAvailable, setVoiceAvailable] = useState(false);
   const [publish, setPublish] = useState(false);
-  const [reportEngine, setReportEngine] = useState<EngineId>("cloud");
+  const [reportEngine, setReportEngine] = useState<EngineId>(before?.engine ?? "cloud");
   const [busy, setBusy] = useState<"refine" | "answer" | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The last refine that failed, kept so the failure state can offer a retry. */
   const [pendingWeb, setPendingWeb] = useState(false);
   const [failed, setFailed] = useState<{ text: string; web: boolean } | null>(null);
-  const [tailor, setTailor] = useState<TailorState | null>(null);
+  const [tailor, setTailor] = useState<TailorState | null>(before?.tailor ?? null);
   const shown = useMemo(() => tailored(report, tailor), [report, tailor]);
+  useEffect(() => {
+    try {
+      if (!report) return sessionStorage.removeItem(FITTING_KEY);
+      const image = tailor?.reference?.kind === "image";
+      const keep: Saved = { report, answers, engine: reportEngine, tailor: tailor && { ...tailor, files: [], reference: image ? null : tailor.reference } };
+      sessionStorage.setItem(FITTING_KEY, JSON.stringify(keep));
+    } catch { /* storage full or blocked: only the refresh safety is lost */ }
+  }, [report, answers, reportEngine, tailor]);
   const resultRef = useRef<HTMLElement>(null);
 
   const canvasRef = useRef<CanvasHandle>(null);
@@ -160,10 +179,14 @@ export function App() {
     setFailed(null);
     if (kind === "refine") setPendingWeb(detectWebIntent(text));
     try {
-      const r = await refine({ name, transcript: text, answers: nextAnswers.length ? nextAnswers : undefined, engine: useEngine }, publish);
+      let person: Promise<ProfileResponse | null> = Promise.resolve(null);
+      const r = await refine({ name, transcript: text, answers: nextAnswers.length ? nextAnswers : undefined, engine: useEngine }, publish, () => {
+        if (kind === "refine" && useEngine !== "rules" && detectWebIntent(text)) person = readPerson(text, useEngine).catch(() => null);
+      });
+      const who = await person;
       setAnswers(nextAnswers);
       setReportEngine(useEngine);
-      setTailor((prev) => (r.web ? (prev && report?.transcript === r.transcript ? prev : initialTailor(r.web)) : null));
+      setTailor((prev) => (r.web ? (prev && report?.transcript === r.transcript ? prev : initialTailor(r.transcript, who)) : null));
       setReport(r);
     } catch (e) {
       const message = (e as Error).message;
@@ -201,7 +224,7 @@ export function App() {
     );
   } else if (refining) {
     output = pendingWeb ? (
-      <CanvasNode id="thinking" title="Pick a look" width={920}>
+      <CanvasNode id="thinking" title="Build the page" width={920}>
         <TailorPending status="generating" />
       </CanvasNode>
     ) : (
@@ -218,14 +241,14 @@ export function App() {
         ref={resultRef}
         report={shown}
         requested={reportEngine}
-        tailor={report.web && tailor ? <TailorPanel key={report.transcript} web={report.web} transcript={report.transcript} state={tailor} rerunning={busy === "answer"} onChange={(update) => setTailor((prev) => (prev ? update(prev) : prev))} /> : undefined}
+        tailor={report.web && tailor ? <ConceptPanel key={report.transcript} web={report.web} transcript={report.transcript} state={tailor} engine={reportEngine} engineStatus={engineStatus} prompt={shown.prompt} kit={shown.kit} rerunning={busy === "answer"} onChange={(update) => setTailor((prev) => (prev ? update(prev) : prev))} /> : undefined}
         answering={busy === "answer"}
         onAnswer={(a) => run(report.transcript, [...answers, a], "answer", reportEngine)}
       />
     );
   } else if (failed?.web) {
     output = (
-      <CanvasNode id="looks-error" title="Pick a look" width={920}>
+      <CanvasNode id="looks-error" title="Build the page" width={920}>
         <TailorPending status="error" onRetry={retry} />
       </CanvasNode>
     );
@@ -236,7 +259,7 @@ export function App() {
           <h2 id="empty-h" className="empty-title">Say it badly.<br /><span>Hand over a spec.</span></h2>
           <ol className="empty-list">
             <li><span><strong>A prompt</strong> your coding agent can act on, ready to copy.</span></li>
-            <li><span><strong>For websites, three looks</strong> to pick from, or your own reference. The prompt follows your pick.</span></li>
+            <li><span><strong>For websites, a page that moves.</strong> Watch real components run, keep the ones you like, and take the stitched page away as a ZIP.</span></li>
             <li><span><strong>What it understood</strong>, with your own words quoted as proof, and what it does not know.</span></li>
           </ol>
         </section>

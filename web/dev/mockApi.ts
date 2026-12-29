@@ -1,16 +1,19 @@
 import type { Plugin } from "vite";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type {
+  ConceptRequest,
+  ConceptResponse,
   EngineId,
   EnginesResponse,
   IntentReport,
   LeaderboardRow,
+  ProfileResponse,
   RefineRequest,
   TranscribeResponse,
   XqcHit,
 } from "../../shared/contract";
 
-import { applyTailor, detectWebIntent, rankDirections, readSubject, tailorKit } from "../../shared/tailor";
+import { applyTailor, directByRules, directionBrief, detectWebIntent, guardConcepts, cleanMaterial, readProfile, readReferenceUrl, readSubject, tailorKit } from "../../shared/tailor";
 import { readReference } from "../../worker/src/reference";
 
 // Dev-only stand-in for the Worker. Loaded by vite.config.ts only when MOCK=1, never bundled.
@@ -78,12 +81,11 @@ function buildReport(req: RefineRequest, localUp: boolean, geminiUp: boolean): I
     "- The app runs locally and the main flow works end to end.",
   ].join("\n");
   const isWeb = detectWebIntent(t);
-  const ranked = isWeb ? rankDirections(t) : [];
   const basePrompt = isWeb
     ? ["## Task", "Build the website the user describes below. Restate the goal before writing code.", "", "User's request, verbatim:", t.trim()].join("\n")
     : prompt;
-  const web = isWeb ? { basePrompt, subject: readSubject(t), ranked, chosen: ranked[0]!.id } : null;
-  const finalPrompt = web ? applyTailor(basePrompt, { directionId: web.chosen, transcript: t }) : prompt;
+  const web = isWeb ? { basePrompt, subject: readSubject(t), referenceUrl: readReferenceUrl(t) } : null;
+  const finalPrompt = web ? applyTailor(basePrompt, { transcript: t }) : prompt;
   const raw = tokens(t);
   const refined = tokens(finalPrompt);
   return {
@@ -121,13 +123,39 @@ function buildReport(req: RefineRequest, localUp: boolean, geminiUp: boolean): I
       ...(web ? { plan: refined - tokens(basePrompt) } : {}),
       method: "estimate",
     },
-    kit: web ? [{ path: "AGENTS.md", content: `# Agent rules\n\n${basePrompt}\n` }, ...tailorKit({ directionId: web.chosen, transcript: t })] : [
+    kit: web ? [{ path: "AGENTS.md", content: `# Agent rules\n\n${basePrompt}\n` }, ...tailorKit({ transcript: t })] : [
       { path: "AGENTS.md", content: `# Agent rules\n\n${prompt}\n` },
       { path: "skills.md", content: "# Suggested skills\n\n- verification-loop\n- parallel-subagents\n" },
       { path: "mcp.example.json", content: JSON.stringify({ mcpServers: { github: { command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], env: { GITHUB_TOKEN: "${GITHUB_TOKEN}" } } } }, null, 2) },
     ],
     engine: { id: answeredBy, label: ENGINE_LABELS[answeredBy], fellBack: (req.engine === "local" || req.engine === "gemini") && answeredBy !== req.engine },
   };
+}
+
+/** Layout stand-ins, labelled as such. They quote the request so they pass the same checks as real ones. */
+function mockConcepts(req: ConceptRequest): ConceptResponse {
+  const material = cleanMaterial(req.material);
+  const quote = (material.thing || req.transcript).split(/\s+/).slice(-6).join(" ");
+  const raw = (["realtime-3d", "drawn-line", "scrubbed-video"] as const).map((technique, i) => ({
+    name: `Mock idea ${i + 1}`,
+    idea: "Placeholder from the dev mock, sized like a real idea so the layout can be checked. Run the Worker with a model for real ones.",
+    quote,
+    technique,
+    signature: "The main object fills the screen and turns with the scroll until its worn side faces the visitor. It stops there, and the name appears cut into it.",
+    storyboard: [
+      { see: "The object alone, close enough to see the scratches.", scroll: "It turns a quarter." },
+      { see: "Its worn side, with the name cut in.", scroll: "It holds still for one screen." },
+      { see: "The place it lives.", scroll: "The object settles onto its shelf." },
+      { see: "How to visit, set beside the object.", scroll: "Nothing moves." },
+    ],
+    type: "Letters traced from the marks already on the object.",
+    colour: "The metal, the soot and the paper label.",
+    hero: "A 3D scan or a 24-frame turntable of the object.",
+    assets: ["Photos of the shelf in daylight, shot on a phone."],
+    still: "One large photograph of the worn side with the name beside it.",
+  }));
+  const { concepts, rejected } = guardConcepts({ concepts: raw }, { transcript: req.transcript, material });
+  return { concepts, rejected: rejected.length, engine: { id: req.engine, label: `Mock ${ENGINE_LABELS[req.engine]}`, fellBack: false } };
 }
 
 function silentWav(seconds: number): Buffer {
@@ -198,6 +226,25 @@ export function mockApi(): Plugin {
               row.tokensSaved += Math.max(0, report.tokens.saved);
             } else board.push({ name: r.name, runs: 1, xqcTotal: report.xqc.total, tokensSaved: Math.max(0, report.tokens.saved) });
             return json(res, 200, report);
+          }
+          case "POST /api/concepts": {
+            const r = JSON.parse(body.toString() || "{}") as ConceptRequest;
+            if (r.engine === "rules") return json(res, 400, { error: "rules cannot write ideas" });
+            const out = mockConcepts(r);
+            return out.concepts.length ? json(res, 200, out) : json(res, 502, { error: "Every idea was too generic, so none are shown. Add more material and try again." });
+          }
+          case "POST /api/profile": {
+            const r = JSON.parse(body.toString() || "{}") as ConceptRequest;
+            if (!r.transcript?.trim()) return json(res, 400, { error: "transcript must not be empty" });
+            if (r.engine === "rules") return json(res, 400, { error: "rules cannot read a profile" });
+            const out: ProfileResponse = { profile: readProfile(r.transcript), by: "model" };
+            return json(res, 200, out);
+          }
+          case "POST /api/direction": {
+            const r = JSON.parse(body.toString() || "{}") as ConceptRequest;
+            if (r.engine === "rules") return json(res, 400, { error: "rules cannot write a direction" });
+            const d = directByRules(directionBrief(r.transcript, r.material));
+            return json(res, 200, { direction: { ...d, by: "model", thread: "Placeholder thread from the dev mock.", picks: d.picks.map((p) => ({ ...p, line: "Placeholder line from the mock" })) }, engine: { id: r.engine, label: `Mock ${ENGINE_LABELS[r.engine]}`, fellBack: false } });
           }
           case "POST /api/reference": {
             if (req.headers["x-intentos-reference"] !== "consented") return json(res, 403, { error: "Confirm reading the link first." });

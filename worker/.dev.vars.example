@@ -6,6 +6,8 @@ INTENT_ENDPOINT_URL=
 INTENT_ENDPOINT_MODEL=
 INTENT_ENDPOINT_KEY=
 INTENT_ENDPOINT_TIMEOUT_MS=15000
+# Optional reasoning_effort. For Ollama use URL http://127.0.0.1:11434/v1/chat/completions, "none" here and a 90000 timeout.
+INTENT_ENDPOINT_REASONING=
 
 # Operator access code for creating Playtest rooms. Production: npx wrangler secret put OPERATOR_CODE
 OPERATOR_CODE=replace-with-a-long-random-code

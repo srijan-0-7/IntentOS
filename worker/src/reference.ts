@@ -80,7 +80,7 @@ export function analyzeHtml(html: string, url: string, css = ""): ReferenceRepor
   const tech = TECH.filter(([, re]) => re.test(html)).map(([name]) => name);
   const out: ReferenceReport = { kind: "url", label: title ?? new URL(url).hostname, url, title, description, tech, fonts: [...fonts].slice(0, 4) };
   if (summary) Object.assign(out, summary);
-  out.note = "Measured from the page source, not rendered pixels.";
+  out.note = "Read from the page source. 3D, video and motion only show when the page runs, so the builder studies it in a real browser.";
   return out;
 }
 
@@ -180,6 +180,6 @@ function unreadable(url: string, site: string | undefined, why: string): Referen
     kind: "url",
     label: new URL(url).hostname.replace(/^www\./, ""),
     url,
-    note: `${why} The coding agent will open it with Playwright instead.${site ? ` ${siteNote(site)}` : ""}`,
+    note: `${why} The coding agent will study it with Playwright instead.${site ? ` ${siteNote(site)}` : ""}`,
   };
 }

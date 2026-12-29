@@ -115,6 +115,15 @@ it("rejects mislabeled audio and ambiguous media types", async () => {
   expect((await call("/api/refine", { method: "POST", headers: { "content-type": "text/plain;type=application/json" }, body: "{}" })).status).toBe(415);
 });
 
+it("concept writer needs a confirmed model and a valid body", async () => {
+  const post = (body: unknown, provider?: string) => call("/api/concepts", { method: "POST", headers: { "content-type": "application/json", ...(provider ? { "x-intentos-provider": provider } : {}) }, body: JSON.stringify(body) });
+  const body = { transcript: "website for my tea shop", material: {}, engine: "gemini" };
+  expect((await post(body)).status).toBe(403);
+  expect((await post(body, "gemini")).status).toBe(503);
+  expect((await post({ ...body, engine: "rules" }, "rules")).status).toBe(400);
+  expect((await post({ ...body, transcript: "" }, "gemini")).status).toBe(400);
+});
+
 it("reference reader requires consent, validates input and never fetches Figma or private hosts", async () => {
   const post = (body: unknown, consent = true) => call("/api/reference", { method: "POST", headers: { "content-type": "application/json", ...(consent ? { "x-intentos-reference": "consented" } : {}) }, body: JSON.stringify(body) });
   expect((await post({ url: "https://www.figma.com/design/abc/X" }, false)).status).toBe(403);
@@ -124,4 +133,57 @@ it("reference reader requires consent, validates input and never fetches Figma o
   expect(figma.status).toBe(200);
   expect(((await figma.json()) as { kind: string }).kind).toBe("figma");
   expect((await post({ url: "http://127.0.0.1/admin" })).status).toBe(400);
+});
+
+describe("POST /api/direction", () => {
+  const body = { transcript: "website for my headphones", material: {}, engine: "cloud" };
+  const post = (b: unknown, headers: Record<string, string> = { "x-intentos-provider": "cloud" }, e: Env = env) =>
+    worker.fetch(new Request("http://x/api/direction", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: typeof b === "string" ? b : JSON.stringify(b) }) as never, e, ctx);
+
+  it("needs the matching provider header, and spends nothing without it", async () => {
+    let calls = 0;
+    const counting = { ...env, AI: { run: async () => { calls++; return {}; } } } as unknown as Env;
+    expect((await post(body, {}, counting)).status).toBe(403);
+    expect((await post(body, { "x-intentos-provider": "gemini" }, counting)).status).toBe(403);
+    expect((await post({ ...body, engine: "gemini" }, { "x-intentos-provider": "gemini" }, counting)).status).toBe(503);
+    expect(calls).toBe(0);
+  });
+  it("refuses the rules engine, other methods and bad bodies", async () => {
+    expect((await post({ ...body, engine: "rules" }, { "x-intentos-provider": "rules" })).status).toBe(400);
+    expect((await call("/api/direction")).status).toBe(405);
+    for (const b of ["{bad", "[]", "null", { ...body, transcript: "" }, { ...body, transcript: 5 }, { ...body, material: [] }, { ...body, engine: undefined }]) expect((await post(b)).status).toBe(400);
+  });
+  it("limits the body and the transcript", async () => {
+    expect((await post({ ...body, transcript: "x".repeat(40_000) })).status).toBe(413);
+    expect((await post({ ...body, transcript: "x".repeat(4001) })).status).toBe(400);
+  });
+  it("answers 502 with a plain error when the picks fail the checks", async () => {
+    const res = await post(body);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: expect.stringMatching(/checks/) });
+  });
+});
+
+describe("POST /api/profile", () => {
+  const body = { transcript: "website for my grocery shop", engine: "cloud" };
+  const post = (b: unknown, provider: string | null = "cloud", e: Env = env) =>
+    worker.fetch(new Request("http://x/api/profile", { method: "POST", headers: { "content-type": "application/json", ...(provider ? { "x-intentos-provider": provider } : {}) }, body: JSON.stringify(b) }) as never, e, ctx);
+
+  it("needs the matching provider header, a model and a valid body", async () => {
+    expect((await post(body, null)).status).toBe(403);
+    expect((await post(body, "gemini")).status).toBe(403);
+    expect((await post({ ...body, engine: "rules" }, "rules")).status).toBe(400);
+    expect((await post({ ...body, transcript: "" })).status).toBe(400);
+    expect((await post({ ...body, transcript: "x".repeat(40_000) })).status).toBe(413);
+    expect((await call("/api/profile")).status).toBe(405);
+  });
+  it("returns the model's read, and the keyword read when the model fails", async () => {
+    const answering = (response: string) => ({ ...env, AI: { run: async () => ({ response }) } }) as unknown as Env;
+    const model = await post(body, "cloud", answering(JSON.stringify({ evidence: "", level: "taste" })));
+    expect(model.status).toBe(200);
+    expect(await model.json()).toMatchObject({ by: "model", profile: { level: "taste", sure: false } });
+    const rules = await post(body, "cloud", answering("no"));
+    expect(rules.status).toBe(200);
+    expect(await rules.json()).toMatchObject({ by: "rules", profile: { level: "guided" } });
+  });
 });

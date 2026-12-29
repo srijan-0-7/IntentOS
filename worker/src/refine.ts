@@ -1,6 +1,6 @@
 import { openTerms,proposal } from "../../shared/openTerms";
 import {advise,answerValue,guidance} from "../../shared/advisor";
-import type { EngineId, IntentReport, KitFile, RefineRequest, WebTailor } from "../../shared/contract";
+import type { EngineId, IntentReport, KitFile, RefineRequest, WebBrief } from "../../shared/contract";
 import { ensureLexiconInPrompt, fallbackDraft, guardDraft, type Draft } from "./guards";
 import { callIntentModel, type ChatRun } from "./intent";
 import { ENGINE_LABELS } from "./intent-backend";
@@ -8,7 +8,7 @@ import { buildKit } from "./kit";
 import { detectLanguage } from "./language";
 import { detectLexicon } from "./lexicon";
 import { countTokens, tokenReport } from "./tokens";
-import { applyTailor, detectWebIntent, rankDirections, readSubject, tailorKit } from "../../shared/tailor";
+import { applyTailor, detectWebIntent, readReferenceUrl, readSubject, tailorKit } from "../../shared/tailor";
 
 export interface RefineDiagnostics {
   attempts: number;
@@ -85,8 +85,8 @@ export async function refine(run: ChatRun, req: RefineRequest, runId: string = c
   if(supplement)final.prompt+="\n\n"+supplement;
   if(!answers.length && recommendation.question) final.question=recommendation.question;
   if(!answers.length && recommendation.mode==="technical" && !recommendation.question && !final.unknowns.length) final.question=null;
-  const web = detectWebIntent(transcript) ? tailorWeb(transcript, final.prompt) : null;
-  if (web) final.prompt = applyTailor(web.basePrompt, { directionId: web.chosen, transcript });
+  const web = detectWebIntent(transcript) ? webBrief(transcript, final.prompt) : null;
+  if (web) final.prompt = applyTailor(web.basePrompt, { transcript });
   const report: IntentReport = {
     runId,
     language,
@@ -100,16 +100,15 @@ export async function refine(run: ChatRun, req: RefineRequest, runId: string = c
     prompt: final.prompt,
     xqc: lexicon,
     tokens: web ? { ...tokenReport(transcript, final.prompt, engineIn, engineOut), plan: countTokens(final.prompt.slice(web.basePrompt.length)) } : tokenReport(transcript, final.prompt, engineIn, engineOut),
-    kit: web ? mergeKit(buildKit({ draft: final, hits: lexicon.hits, answers }), tailorKit({ directionId: web.chosen, transcript })) : buildKit({ draft: final, hits: lexicon.hits, answers }),
+    kit: web ? mergeKit(buildKit({ draft: final, hits: lexicon.hits, answers }), tailorKit({ transcript })) : buildKit({ draft: final, hits: lexicon.hits, answers }),
     web,
     engine: { id: answeredBy, label: fallback ? "Rules only (model unavailable or invalid)" : ENGINE_LABELS[answeredBy], fellBack: (req.engine === "local" || req.engine === "gemini") && answeredBy !== req.engine },
   };
   return { report, diagnostics: { attempts, sources, neurons, droppedQuotes, fallback, failures } };
 }
 
-function tailorWeb(transcript: string, basePrompt: string): WebTailor {
-  const ranked = rankDirections(transcript);
-  return { basePrompt, subject: readSubject(transcript), ranked, chosen: ranked[0]!.id };
+function webBrief(transcript: string, basePrompt: string): WebBrief {
+  return { basePrompt, subject: readSubject(transcript), referenceUrl: readReferenceUrl(transcript) };
 }
 
 /** Tailored files replace the generic skills/MCP drafts; everything else is kept. */

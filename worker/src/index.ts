@@ -4,12 +4,15 @@ import { errorResponse, HttpError, json, readBody, readJson } from "./http";
 import { speak, transcribe } from "./audio";
 import type { AiRun } from "./intent";
 import { createEngineProbe, intentRunner } from "./intent-backend";
+import { writeConcepts } from "./concepts";
+import { writeDirection } from "./direction";
+import { readPerson } from "./profile";
 import { refine } from "./refine";
 import { geminiKey } from "./gemini";
 import type { EngineId } from "../../shared/contract";
 import { readReference, REFERENCE_LIMITS } from "./reference";
 import { leaderboard, logRun, runRow, storeConfig } from "./store";
-import { audioContentType, LIMITS, parseRefineRequest, parseSpeakRequest } from "./validate";
+import { audioContentType, LIMITS, parseConceptRequest, parseRefineRequest, parseSpeakRequest } from "./validate";
 
 type Handler = (req: Request, env: Env, ctx: ExecutionContext) => Promise<Response>;
 
@@ -43,6 +46,30 @@ const routes: Record<string, { method: string; handler: Handler }> = {
         ctx.waitUntil(logRun(storeConfig(env), runRow(body.name, report)).catch(() => console.error("log failed")));
       }
       return json(report, 200, { "x-intentos-diagnostics": JSON.stringify(diagnostics).replace(/[^\x20-\x7e]/g, "?") });
+    },
+  },
+  "/api/concepts": {
+    method: "POST",
+    handler: async (req, env) => {
+      const body = parseConceptRequest(await readJson(req, LIMITS.refineBodyBytes));
+      requireProvider(req, env, body.engine);
+      return json(await writeConcepts(intentRunner(env, aiRun(env), body.engine), body));
+    },
+  },
+  "/api/direction": {
+    method: "POST",
+    handler: async (req, env) => {
+      const body = parseConceptRequest(await readJson(req, LIMITS.refineBodyBytes));
+      requireProvider(req, env, body.engine);
+      return json(await writeDirection(intentRunner(env, aiRun(env), body.engine), body));
+    },
+  },
+  "/api/profile": {
+    method: "POST",
+    handler: async (req, env) => {
+      const body = parseConceptRequest(await readJson(req, LIMITS.refineBodyBytes));
+      requireProvider(req, env, body.engine);
+      return json(await readPerson(intentRunner(env, aiRun(env), body.engine), body.transcript));
     },
   },
   "/api/transcribe": {

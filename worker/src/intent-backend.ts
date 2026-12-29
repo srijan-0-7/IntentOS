@@ -11,6 +11,8 @@ export interface IntentBackendEnv extends ProviderEnv {
   INTENT_ENDPOINT_MODEL?: string;
   INTENT_ENDPOINT_KEY?: string;
   INTENT_ENDPOINT_TIMEOUT_MS?: string;
+  /** Sent as reasoning_effort when set. Ollama needs "none", or a thinking model spends its whole budget before answering. */
+  INTENT_ENDPOINT_REASONING?: string;
 }
 
 export const ENGINE_LABELS: Record<EngineId, string> = {
@@ -83,6 +85,8 @@ export function intentRunner(env: IntentBackendEnv, ai: AiRun, engine: EngineId,
         return await gemini(body);
       } catch (e) {
         console.warn("Gemini failed", e instanceof Error ? e.message : e);
+        // No fallback allowed: keep the real reason, so "quota used up" can reach the person.
+        if (env.ALLOW_WORKERS_AI !== "true") throw e;
         return fallback(body);
       }
     };
@@ -91,6 +95,7 @@ export function intentRunner(env: IntentBackendEnv, ai: AiRun, engine: EngineId,
   const timeoutMs = Number(env.INTENT_ENDPOINT_TIMEOUT_MS) > 0 ? Number(env.INTENT_ENDPOINT_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS;
   const headers = endpointHeaders(env);
   const endpointModel = env.INTENT_ENDPOINT_MODEL?.trim();
+  const reasoning = env.INTENT_ENDPOINT_REASONING?.trim();
 
   return async (body) => {
       if (!url) throw new Error("Endpoint unavailable");
@@ -98,7 +103,7 @@ export function intentRunner(env: IntentBackendEnv, ai: AiRun, engine: EngineId,
         method: "POST",
         redirect: "manual",
         headers,
-        body: JSON.stringify(endpointModel ? { ...body, model: endpointModel } : body),
+        body: JSON.stringify({ ...body, ...(endpointModel ? { model: endpointModel } : {}), ...(reasoning ? { reasoning_effort: reasoning } : {}) }),
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) throw new Error(`endpoint returned ${res.status}`);

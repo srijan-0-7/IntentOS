@@ -37,7 +37,7 @@ export function TokenMeter({ tokens }: { tokens: TokenReport }) {
       <p className="meter-verdict">
         {plan > 0 ? (
           <>
-            <strong>{fmt(plan)}</strong> of these tokens are the tailored build plan, added on purpose. Without it the prompt is {fmt(core)} tokens
+            <strong>{fmt(plan)}</strong> of these tokens are the website build plan, added on purpose. Without it the prompt is {fmt(core)} tokens
             {core < raw ? <>, about <strong>{fmt(raw - core)}</strong> fewer than what you said.</> : <> against your {fmt(raw)}.</>}
           </>
         ) : smaller ? (

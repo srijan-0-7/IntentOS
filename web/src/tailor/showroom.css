@@ -1,0 +1,78 @@
+/* The showroom is a stage: the component owns the screen, the controls stay on one solid strip. */
+.sr { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #0b0b0b; color: #f3f1ea; font-family: "Bricolage Grotesque Variable", system-ui, sans-serif; }
+.sr::backdrop { background: #0b0b0b; }
+.sr p, .sr h2 { margin: 0; }
+.sr-deck { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.sr-deck .sr-play { position: relative; height: auto; animation: sr-in 420ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.sr-top { position: absolute; z-index: 5; top: 16px; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+.sr-top > * { pointer-events: auto; }
+.sr-count { background: #0b0b0b; padding: 8px 14px; border-radius: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sr-count span { color: #b8b3a6; font-weight: 500; }
+.sr-bar { position: relative; z-index: 5; display: flex; gap: 20px 40px; align-items: center; justify-content: space-between; padding: 18px 24px; background: #0b0b0b; }
+.sr-info { min-width: 0; max-width: 76ch; }
+.sr-info h2 { font-size: 1.12rem; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }
+.sr-info p { margin-top: 4px; font-size: 0.92rem; line-height: 1.45; }
+.sr-info span { color: #b8b3a6; }
+.sr-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; flex: none; }
+.sr-btn { min-height: 46px; padding: 10px 18px; border: 1px solid #4a4740; border-radius: 6px; background: #1a1916; color: #f3f1ea; font: inherit; font-weight: 600; cursor: pointer; transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms ease-out; }
+@media (hover: hover) { .sr-btn:hover { border-color: #b8b3a6; } }
+.sr-btn:active { transform: scale(0.97); }
+.sr-btn:focus-visible, .sr-mini:focus-visible, .sr-name:focus-visible { outline: 2px solid #f3f1ea; outline-offset: 2px; }
+.sr-keep { background: #f3f1ea; border-color: #f3f1ea; color: #0b0b0b; padding-inline: 28px; }
+.sr-fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 80px 24px; text-align: center; font-size: 1.1rem; line-height: 1.45; text-wrap: balance; }
+.sr-info .sr-need { color: #f3f1ea; font-weight: 600; }
+.sr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.sr-end { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.sr-end-body { overflow: auto; padding: clamp(32px, 9vh, 96px) max(24px, calc(50vw - 360px)) 32px; }
+.sr-end-body h2 { font-size: clamp(1.8rem, 4vw, 2.8rem); line-height: 1.05; letter-spacing: -0.03em; }
+.sr-end-body > p { margin-top: 14px; max-width: 52ch; font-size: 1.05rem; line-height: 1.5; color: #cfcabd; }
+.sr-again { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+.sr-again .sr-name { width: 100%; min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sr-again span { color: #b8b3a6; font-weight: 500; font-size: 0.9rem; }
+.sr-bar-end { justify-content: flex-end; }
+
+.sr-page { position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.sr-scroll { grid-area: 1 / 1; overflow-y: auto; overflow-x: clip; overflow-anchor: none; overscroll-behavior: contain; container-type: size; }
+.sr-scroll:focus { outline: none; }
+/* Drawn on top, because the scenes would paint over an outline. */
+.sr-page:has(.sr-scroll:focus-visible)::after { content: ""; grid-area: 1 / 1; z-index: 4; border: 2px solid #f3f1ea; pointer-events: none; }
+/* Inside the showroom a "screen" is the space above the controls, not the whole window. */
+.sr-scroll .sc { --sc-screen: 100cqh; --sc-stage: 100cqh; }
+.sr-dock { position: relative; z-index: 5; background: #0b0b0b; padding: 12px 20px; }
+.sr-dock > .sr-actions { justify-content: flex-end; }
+.sr-dock p { color: #b8b3a6; font-size: 0.95rem; line-height: 1.4; }
+.sr-dock > .sr-actions p { margin-right: auto; }
+.sr-dock strong { color: #f3f1ea; font-variant-numeric: tabular-nums; margin-right: 8px; }
+/* Opens over the stage, so the page underneath keeps its size and its place. */
+.sr-panel { position: absolute; right: 0; bottom: 100%; width: min(560px, 100%); display: grid; gap: 10px; padding: 14px 20px 6px; background: #0b0b0b; }
+.sr-order { list-style: none; margin: 0; padding: 3px; display: grid; gap: 4px; max-height: 42dvh; overflow: auto; }
+.sr-order li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; }
+.sr-name, .sr-mini { font: inherit; min-height: 44px; border: 0; border-radius: 5px; background: #1a1916; color: #f3f1ea; cursor: pointer; padding: 6px 12px; }
+.sr-name { text-align: left; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.sr-name[aria-current] { box-shadow: inset 3px 0 0 #f3f1ea; }
+.sr-mini { font-size: 0.88rem; color: #cfcabd; }
+.sr-mini:disabled { opacity: 0.35; cursor: not-allowed; }
+
+@keyframes sr-in { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+@media (max-width: 860px) {
+  .sr-bar { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px 16px; }
+  .sr-actions .sr-btn { flex: 1 1 auto; padding-inline: 12px; }
+  .sr-dock > .sr-actions p { flex: 1 1 100%; }
+}
+/* On a phone the scene comes first: shorter words, and nothing said twice. */
+@media (max-width: 600px) {
+  .sr-techs { display: none; }
+  .sr-bar { gap: 10px; }
+  .sr-info h2 { font-size: 1.02rem; }
+  .sr-info p { margin-top: 2px; font-size: 0.88rem; }
+  .sr-info p:not(.sr-need) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .sr-dock { padding: 10px 12px; }
+  .sr-dock > .sr-actions .sr-btn { padding-inline: 8px; font-size: 0.92rem; }
+  .sr-dock > .sr-actions { gap: 8px 6px; }
+  .sr-actions { gap: 8px; }
+  .sr-order li { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 4px; }
+  .sr-mini { padding-inline: 9px; }
+  .sr-panel { padding-inline: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .sr * { animation: none !important; transition: none !important; } }

@@ -62,6 +62,11 @@ describe("Gemini engine", () => {
 
   it("never falls back to Workers AI when the operator has not enabled it", async () => {
     const down = fakeFetch(new Response("quota", { status: 429 }));
-    await expect(intentRunner({ GEMINI_API_KEY: "gk" }, workersAi, "gemini", down.impl)(chatBody("x", lexicon, []))).rejects.toThrow("Gemini unavailable");
+    let calls = 0;
+    const counting: typeof workersAi = async (...args) => { calls++; return workersAi(...args); };
+    // The real reason comes back, so "quota used up" can be shown.
+    await expect(intentRunner({ GEMINI_API_KEY: "gk" }, counting, "gemini", down.impl)(chatBody("x", lexicon, []))).rejects.toThrow(/429/);
+    await expect(intentRunner({}, counting, "gemini", fakeFetch().impl)(chatBody("x", lexicon, []))).rejects.toThrow("Gemini unavailable");
+    expect(calls).toBe(0);
   });
 });

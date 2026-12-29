@@ -47,9 +47,9 @@ describe("refine", () => {
     expect(report.question?.options).toEqual(["Firebase", "Supabase", "Not sure"]);
     expect(report.tokens.engineIn).toBe(500);
     expect(report.tokens.engineOut).toBe(200);
-    expect(report.kit.map((k) => k.path)).toEqual(["AGENTS.review.md", "skills.md", ".mcp.json", "DESIGN-DIRECTION.md", "setup-tools.sh"]);
-    expect(report.web?.chosen).toBeTruthy();
-    expect(report.prompt).toContain("## Build plan (tailored)");
+    expect(report.kit.map((k) => k.path)).toEqual(["AGENTS.review.md", "CONCEPT.md", "study.mjs", "skills.md", ".mcp.json", "setup-tools.sh"]);
+    expect(report.web?.basePrompt).toBeTruthy();
+    expect(report.prompt).toContain("## Build plan (concept first)");
     expect(diagnostics).toEqual({ attempts: 1, sources: ["test"], neurons: 70, droppedQuotes: 1, fallback: false, failures: [] });
   });
 
