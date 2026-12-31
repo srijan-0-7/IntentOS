@@ -16,3 +16,6 @@ finetune/adapters-best/
 
 # Finished film videos: about 92 MB each, too close to GitHub's 100 MB limit
 samples/scene-film/*.mp4
+
+# Downloaded explosion footage: 636 MB, two files over the GitHub limit, not ours to republish
+explosionvfx/
